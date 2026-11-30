@@ -1,16 +1,20 @@
 fx_version 'cerulean'
 game 'gta5'
 lua54 'yes'
-author 'Kakarot'
-description 'Allows players to select a spawn point from a list of available locations'
-version '1.5.0'
+name 'vanta-spawn'
+author 'Vanta Core'
+description 'Spawn location selector for Vanta Core, forked from qb-spawn'
+version '1.0.0'
+repository 'https://github.com/Vanta-Core-FiveM/vanta-spawn'
+
+-- Lets resources that depend on qb-spawn run with this one instead.
+provide 'qb-spawn'
 
 shared_scripts {
-    '@qb-core/shared/locale.lua',
+    '@vanta-core/shared/locale.lua',
     'locales/en.lua',
     'locales/*.lua',
     'config.lua',
-    '@qb-apartments/config.lua',
 }
 
 client_script 'client.lua'
@@ -28,3 +32,5 @@ files {
     'html/vue.js',
     'html/reset.css'
 }
+
+dependency 'vanta-core'

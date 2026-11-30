@@ -3,7 +3,7 @@
         <meta charset="UTF-8" />
         <meta name="viewport" content="width=device-width, initial-scale=1.0" />
         <meta http-equiv="X-UA-Compatible" content="ie=edge" />
-        <title>QBCore - Spawnlocation</title>
+        <title>Vanta - Spawn Location</title>
         <link rel="stylesheet" type="text/css" href="reset.css" />
         <link rel="stylesheet" type="text/css" href="style.css" />
         <script src="https://cdnjs.cloudflare.com/ajax/libs/axios/1.1.3/axios.min.js"></script>
@@ -60,7 +60,7 @@
                 methods: {
                     click_location: function (type, name) {
                         if (type == "normal") {
-                            axios.post("https://qb-spawn/setCam", {
+                            axios.post(`https://${GetParentResourceName()}/setCam`, {
                                 posname: name,
                                 type: type,
                             });
@@ -72,12 +72,12 @@
                         this.show = false;
                         const data = this.selectedValue;
                         if (data.type !== "appartment") {
-                            axios.post("https://qb-spawn/spawnplayer", {
+                            axios.post(`https://${GetParentResourceName()}/spawnplayer`, {
                                 spawnloc: data.name,
                                 typeLoc: data.type,
                             });
                         } else {
-                            axios.post("https://qb-spawn/chooseAppa", {
+                            axios.post(`https://${GetParentResourceName()}/chooseAppa`, {
                                 appType: data.name,
                             });
                         }

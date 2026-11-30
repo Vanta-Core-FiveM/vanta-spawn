@@ -1,9 +1,43 @@
-# qb-spawn
-Spawn Selector for QB-Core Framework :eagle:
+# vanta-spawn
 
-# License
+Spawn location selector for [Vanta Core](https://github.com/Vanta-Core-FiveM/vanta-core). Forked from qb-spawn.
 
-    QBCore Framework
+Players choose where to spawn after selecting a character: their last location, a public spawn point from
+`config.lua`, a house they own, or (for new characters) a starting apartment.
+
+## Requirements
+
+- [vanta-core](https://github.com/Vanta-Core-FiveM/vanta-core)
+- [oxmysql](https://github.com/overextended/oxmysql)
+- [vanta-multicharacter](https://github.com/Vanta-Core-FiveM/vanta-multicharacter), which opens the selector
+
+### Optional
+
+- qb-apartments: starting apartments for new characters. It sends its apartment list to the selector,
+  so this resource no longer needs `@qb-apartments/config.lua` and starts without it.
+- qb-houses: spawning at owned houses
+
+## Installation
+
+Put this folder in your `resources` directory and add, after `vanta-core`:
+
+```cfg
+ensure vanta-spawn
+```
+
+Spawn points are in `Config.Spawns` in `config.lua`. The resource also answers to the `qb-spawn` name and the
+`qb-spawn:client:*` events that qb-apartments triggers.
+
+## Credits
+
+Based on qb-spawn by the QBCore Framework team and contributors; their history is kept in this repository's git log.
+
+## License
+
+    vanta-spawn
+    Copyright (C) 2026 Vanta Core contributors
+
+    Based on qb-spawn, QBCore Framework
     Copyright (C) 2021 Joshua Eger
 
     This program is free software: you can redistribute it and/or modify
@@ -18,44 +52,3 @@ Spawn Selector for QB-Core Framework :eagle:
 
     You should have received a copy of the GNU General Public License
     along with this program.  If not, see <https://www.gnu.org/licenses/>
-
-
-## Dependencies
-- [qb-core](https://github.com/qbcore-framework/qb-core)
-- [qb-houses](https://github.com/qbcore-framework/qb-houses) - Lets player select the house
-- [qb-apartment](https://github.com/qbcore-framework/qb-apartment) - Lets player select the apartment
-- [qb-garages](https://github.com/qbcore-framework/qb-garages) - For house garages
-
-## Screenshots
-![Spawn selector](https://i.imgur.com/nz0mPGe.png)
-
-## Features
-- Ability to select spawn after selecting the character
-
-## Installation
-### Manual
-- Download the script and put it in the `[qb]` directory.
-- Add the following code to your server.cfg/resouces.cfg
-```
-ensure qb-core
-ensure qb-spawn
-ensure qb-apartments
-ensure qb-garages
-```
-
-## Configuration
-An example to add spawn option
-```
-QB.Spawns = {
-    ["spawn1"] = { -- Needs to be unique
-        coords = vector4(1.1, -1.1, 1.1, 180.0), -- Coords player will be spawned
-        location = "spawn1", -- Needs to be unique
-        label = "Spawn 1 Name", -- This is the label which will show up in selection menu.
-    },
-    ["spawn2"] = { -- Needs to be unique
-        coords = vector4(1.1, -1.1, 1.1, 180.0), -- Coords player will be spawned
-        location = "spawn2", -- Needs to be unique
-        label = "Spawn 2 Name", -- This is the label which will show up in selection menu.
-    },
-}
-```

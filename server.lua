@@ -1,14 +1,9 @@
-local QBCore = exports['qb-core']:GetCoreObject({ 'Functions' })
+local Core = exports['vanta-core']:GetCoreObject({ 'Functions' })
 
-QBCore.Functions.CreateCallback('qb-spawn:server:getOwnedHouses', function(_, cb, cid)
-    if cid ~= nil then
-        local houses = MySQL.query.await('SELECT * FROM player_houses WHERE citizenid = ?', { cid })
-        if houses[1] ~= nil then
-            cb(houses)
-        else
-            cb({})
-        end
-    else
-        cb({})
-    end
+-- Houses the calling player's character owns. It used to take the citizen id from the client, so any
+-- client could look up anyone's houses. Only runs when a housing resource is installed.
+Core.Functions.CreateCallback('vanta-spawn:server:getOwnedHouses', function(source, cb)
+    local Player = Core.Functions.GetPlayer(source)
+    if not Player or GetResourceState('qb-houses') == 'missing' then return cb({}) end
+    cb(MySQL.query.await('SELECT house FROM player_houses WHERE citizenid = ?', { Player.PlayerData.citizenid }) or {})
 end)

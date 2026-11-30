@@ -1,4 +1,4 @@
-local QBCore = exports['qb-core']:GetCoreObject({ 'Functions' })
+local Core = exports['vanta-core']:GetCoreObject({ 'Functions', 'Config' })
 local camZPlus1 = 1500
 local camZPlus2 = 50
 local pointCamCoords = 75
@@ -7,6 +7,7 @@ local cam1Time = 500
 local cam2Time = 1000
 local choosingSpawn = false
 local Houses = {}
+local apartmentLocations = {} -- sent by qb-apartments with setupSpawns; replaces the old @qb-apartments/config.lua include
 local cam = nil
 local cam2 = nil
 
@@ -15,8 +16,8 @@ local cam2 = nil
 local function SetDisplay(bool)
     local translations = {}
     for k in pairs(Lang.fallback and Lang.fallback.phrases or Lang.phrases) do
-        if k:sub(0, #'ui.') then
-            translations[k:sub(#'ui.' + 1)] = Lang:t(k)
+        if k:sub(1, 3) == 'ui.' then -- the old check was always true and sent every phrase to the UI
+            translations[k:sub(4)] = Lang:t(k)
         end
     end
     choosingSpawn = bool
@@ -28,18 +29,26 @@ local function SetDisplay(bool)
     })
 end
 
+-- Registers a client event under its Vanta name and, while Vanta Core's QBCore compatibility is on,
+-- under the old qb-spawn name that qb-apartments still triggers.
+local function registerEvent(name, handler)
+    RegisterNetEvent(name, handler)
+    if Core.Config.Compat and Core.Config.Compat.QBCore then
+        RegisterNetEvent((name:gsub('^vanta%-spawn:', 'qb-spawn:')), handler)
+    end
+end
+
 -- Events
 
-RegisterNetEvent('qb-spawn:client:openUI', function(value)
+registerEvent('vanta-spawn:client:openUI', function(value)
     SetEntityVisible(PlayerPedId(), false)
     DoScreenFadeOut(250)
     Wait(1000)
     DoScreenFadeIn(250)
-    QBCore.Functions.GetPlayerData(function(PlayerData)
-        cam = CreateCamWithParams('DEFAULT_SCRIPTED_CAMERA', PlayerData.position.x, PlayerData.position.y, PlayerData.position.z + camZPlus1, -85.00, 0.00, 0.00, 100.00, false, 0)
-        SetCamActive(cam, true)
-        RenderScriptCams(true, false, 1, true, true)
-    end)
+    local position = Core.Functions.GetPlayerData().position
+    cam = CreateCamWithParams('DEFAULT_SCRIPTED_CAMERA', position.x, position.y, position.z + camZPlus1, -85.00, 0.00, 0.00, 100.00, false, 0)
+    SetCamActive(cam, true)
+    RenderScriptCams(true, false, 1, true, true)
     Wait(500)
     SetDisplay(value)
 end)
@@ -48,34 +57,36 @@ RegisterNetEvent('qb-houses:client:setHouseConfig', function(houseConfig)
     Houses = houseConfig
 end)
 
-RegisterNetEvent('qb-spawn:client:setupSpawns', function(cData, new, apps)
-    if not new then
-        QBCore.Functions.TriggerCallback('qb-spawn:server:getOwnedHouses', function(houses)
-            local myHouses = {}
-            if houses ~= nil then
-                for i = 1, (#houses), 1 do
-                    myHouses[#myHouses + 1] = {
-                        house = houses[i].house,
-                        label = Houses[houses[i].house].adress,
-                    }
-                end
-            end
-
-            Wait(500)
-            SendNUIMessage({
-                action = 'setupLocations',
-                locations = QB.Spawns,
-                houses = myHouses,
-                isNew = new
-            })
-        end, cData.citizenid)
-    elseif new then
+registerEvent('vanta-spawn:client:setupSpawns', function(_, new, apps)
+    if new then
+        apartmentLocations = apps or {}
         SendNUIMessage({
             action = 'setupAppartements',
-            locations = apps,
+            locations = apartmentLocations,
             isNew = new
         })
+        return
     end
+
+    local houses = Core.Functions.TriggerCallback('vanta-spawn:server:getOwnedHouses') or {}
+    local myHouses = {}
+    for i = 1, #houses do
+        local house = Houses[houses[i].house]
+        if house then -- the house list may not have arrived yet, or the house was removed
+            myHouses[#myHouses + 1] = {
+                house = houses[i].house,
+                label = house.adress,
+            }
+        end
+    end
+
+    Wait(500)
+    SendNUIMessage({
+        action = 'setupLocations',
+        locations = Config.Spawns,
+        houses = myHouses,
+        isNew = new
+    })
 end)
 
 -- NUI Callbacks
@@ -105,42 +116,52 @@ local function SetCam(campos)
     SetEntityCoords(PlayerPedId(), campos.x, campos.y, campos.z)
 end
 
+-- Where the camera should look for a spawn option, or nil for an unknown one.
+local function getSpawnCoords(spawnType, location)
+    if spawnType == 'current' then
+        return Core.Functions.GetPlayerData().position
+    elseif spawnType == 'house' then
+        local house = Houses[location]
+        return house and house.coords and house.coords.enter
+    elseif spawnType == 'normal' then
+        local spawn = Config.Spawns[location]
+        return spawn and spawn.coords
+    elseif spawnType == 'appartment' then
+        local apartment = apartmentLocations[location]
+        return apartment and apartment.coords and apartment.coords.enter
+    end
+end
+
 RegisterNUICallback('setCam', function(data, cb)
-    local location = tostring(data.posname)
-    local type = tostring(data.type)
+    local coords = getSpawnCoords(tostring(data.type), tostring(data.posname))
     DoScreenFadeOut(200)
     Wait(500)
     DoScreenFadeIn(200)
     if DoesCamExist(cam) then DestroyCam(cam, true) end
     if DoesCamExist(cam2) then DestroyCam(cam2, true) end
-    if type == 'current' then
-        QBCore.Functions.GetPlayerData(function(PlayerData)
-            SetCam(PlayerData.position)
-        end)
-    elseif type == 'house' then
-        SetCam(Houses[location].coords.enter)
-    elseif type == 'normal' then
-        SetCam(QB.Spawns[location].coords)
-    elseif type == 'appartment' then
-        SetCam(Apartments.Locations[location].coords.enter)
-    end
+    if coords then SetCam(coords) end
     cb('ok')
 end)
 
-RegisterNUICallback('chooseAppa', function(data, cb)
-    local ped = PlayerPedId()
-    local appaYeet = data.appType
-    SetDisplay(false)
-    DoScreenFadeOut(500)
-    Wait(5000)
-    TriggerServerEvent('apartments:server:CreateApartment', appaYeet, Apartments.Locations[appaYeet].label, true)
-    TriggerServerEvent('QBCore:Server:OnPlayerLoaded')
-    FreezeEntityPosition(ped, false)
+local function destroyCams()
     RenderScriptCams(false, true, 500, true, true)
     SetCamActive(cam, false)
     DestroyCam(cam, true)
     SetCamActive(cam2, false)
     DestroyCam(cam2, true)
+end
+
+RegisterNUICallback('chooseAppa', function(data, cb)
+    local apartment = apartmentLocations[data.appType]
+    if not apartment then return cb('ok') end
+    local ped = PlayerPedId()
+    SetDisplay(false)
+    DoScreenFadeOut(500)
+    Wait(5000)
+    TriggerServerEvent('apartments:server:CreateApartment', data.appType, apartment.label, true)
+    TriggerServerEvent('Vanta:Server:OnPlayerLoaded')
+    FreezeEntityPosition(ped, false)
+    destroyCams()
     SetEntityVisible(ped, true)
     cb('ok')
 end)
@@ -153,59 +174,57 @@ end
 
 local function PostSpawnPlayer(ped)
     FreezeEntityPosition(ped, false)
-    RenderScriptCams(false, true, 500, true, true)
-    SetCamActive(cam, false)
-    DestroyCam(cam, true)
-    SetCamActive(cam2, false)
-    DestroyCam(cam2, true)
+    destroyCams()
     SetEntityVisible(PlayerPedId(), true)
     Wait(500)
     DoScreenFadeIn(250)
 end
 
+local function clearInsideMeta()
+    TriggerServerEvent('qb-houses:server:SetInsideMeta', 0, false)
+    TriggerServerEvent('qb-apartments:server:SetInsideMeta', 0, 0, false)
+end
+
 RegisterNUICallback('spawnplayer', function(data, cb)
     local location = tostring(data.spawnloc)
-    local type = tostring(data.typeLoc)
+    local spawnType = tostring(data.typeLoc)
     local ped = PlayerPedId()
-    local PlayerData = QBCore.Functions.GetPlayerData()
-    local insideMeta = PlayerData.metadata['inside']
-    if type == 'current' then
-        PreSpawnPlayer()
-        QBCore.Functions.GetPlayerData(function(pd)
-            ped = PlayerPedId()
-            SetEntityCoords(ped, pd.position.x, pd.position.y, pd.position.z)
-            SetEntityHeading(ped, pd.position.a)
-            FreezeEntityPosition(ped, false)
-        end)
+    local PlayerData = Core.Functions.GetPlayerData()
 
+    if spawnType == 'current' then
+        PreSpawnPlayer()
+        local pos = PlayerData.position
+        SetEntityCoords(ped, pos.x, pos.y, pos.z)
+        SetEntityHeading(ped, pos.w or pos.a or 0.0) -- position used to have no heading (.a was always nil)
+        FreezeEntityPosition(ped, false)
+
+        local insideMeta = PlayerData.metadata['inside'] or {}
+        local apartment = insideMeta.apartment or {}
         if insideMeta.house ~= nil then
-            local houseId = insideMeta.house
-            TriggerEvent('qb-houses:client:LastLocationHouse', houseId)
-        elseif insideMeta.apartment.apartmentType ~= nil or insideMeta.apartment.apartmentId ~= nil then
-            local apartmentType = insideMeta.apartment.apartmentType
-            local apartmentId = insideMeta.apartment.apartmentId
-            TriggerEvent('qb-apartments:client:LastLocationHouse', apartmentType, apartmentId)
+            TriggerEvent('qb-houses:client:LastLocationHouse', insideMeta.house)
+        elseif apartment.apartmentType ~= nil or apartment.apartmentId ~= nil then
+            TriggerEvent('qb-apartments:client:LastLocationHouse', apartment.apartmentType, apartment.apartmentId)
         end
-        TriggerServerEvent('QBCore:Server:OnPlayerLoaded')
-        PostSpawnPlayer()
-    elseif type == 'house' then
+        TriggerServerEvent('Vanta:Server:OnPlayerLoaded')
+        PostSpawnPlayer(ped)
+    elseif spawnType == 'house' then
         PreSpawnPlayer()
         TriggerEvent('qb-houses:client:enterOwnedHouse', location)
-        TriggerServerEvent('QBCore:Server:OnPlayerLoaded')
-        TriggerServerEvent('qb-houses:server:SetInsideMeta', 0, false)
-        TriggerServerEvent('qb-apartments:server:SetInsideMeta', 0, 0, false)
-        PostSpawnPlayer()
-    elseif type == 'normal' then
-        local pos = QB.Spawns[location].coords
+        TriggerServerEvent('Vanta:Server:OnPlayerLoaded')
+        clearInsideMeta()
+        PostSpawnPlayer(ped)
+    elseif spawnType == 'normal' then
+        local spawn = Config.Spawns[location]
+        if not spawn then return cb('ok') end -- unknown location from the UI
+        local pos = spawn.coords
         PreSpawnPlayer()
         SetEntityCoords(ped, pos.x, pos.y, pos.z)
-        TriggerServerEvent('QBCore:Server:OnPlayerLoaded')
-        TriggerServerEvent('qb-houses:server:SetInsideMeta', 0, false)
-        TriggerServerEvent('qb-apartments:server:SetInsideMeta', 0, 0, false)
+        TriggerServerEvent('Vanta:Server:OnPlayerLoaded')
+        clearInsideMeta()
         Wait(500)
         SetEntityCoords(ped, pos.x, pos.y, pos.z)
         SetEntityHeading(ped, pos.w)
-        PostSpawnPlayer()
+        PostSpawnPlayer(ped)
     end
     cb('ok')
 end)
