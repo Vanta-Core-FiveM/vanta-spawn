@@ -1,0 +1,39 @@
+/* vanta-spawn page: the list of places to start, over the game's aerial camera. */
+
+html, body { margin: 0; width: 100vw; height: 100vh; overflow: hidden; background: transparent; }
+
+.spawn { position: fixed; inset: 0; display: none; }
+.spawn.is-open { display: block; }
+
+.spawn__panel {
+    position: absolute;
+    left: 80px;
+    top: 50%;
+    transform: translateY(-50%);
+    width: 400px;
+    max-height: 820px;
+    padding: 20px;
+    display: grid;
+    grid-template-rows: auto minmax(0, 1fr) auto auto;
+    gap: 16px;
+}
+
+.spawn__list { overflow-y: auto; align-content: start; padding-right: 2px; }
+.spawn__list::-webkit-scrollbar { width: 6px; }
+.spawn__list::-webkit-scrollbar-thumb { background: var(--v-border-strong); border-radius: 3px; }
+
+.spawn__group { margin: 6px 2px 0; }
+
+.spawn-icon {
+    flex: none; width: 36px; height: 36px; border-radius: 10px; display: grid; place-items: center;
+    background: var(--v-surface-hover); border: 1px solid var(--v-border); color: var(--v-text-2);
+}
+.spawn-icon svg { width: 17px; height: 17px; }
+.v-card.is-selected .spawn-icon { color: var(--v-accent-hi); background: var(--v-accent-soft); border-color: var(--v-accent-line); }
+.spawn-meta { display: grid; gap: 2px; min-width: 0; }
+.spawn-meta b { font-weight: 650; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.spawn-meta small { color: var(--v-text-3); font-size: 12px; }
+
+.v-btn:disabled { opacity: 0.45; cursor: default; box-shadow: none; }
+.spawn__hint { display: flex; gap: 6px; align-items: center; justify-content: center; font-size: 12px; }
+.spawn__hint .v-kbd { min-width: 22px; height: 22px; font-size: 11px; }

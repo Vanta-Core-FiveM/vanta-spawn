@@ -28,9 +28,10 @@ ui_page 'html/index.html'
 
 files {
     'html/index.html',
-    'html/style.css',
-    'html/vue.js',
-    'html/reset.css'
+    'html/vanta.css',
+    'html/spawn.css',
+    'html/icons.js',
+    'html/app.js',
 }
 
 dependency 'vanta-core'
